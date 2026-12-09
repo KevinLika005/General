@@ -26,6 +26,8 @@ export default defineConfig(({ command, mode }) => {
     plugins: [react()],
     test: {
       setupFiles: ['./tests/setup.ts'],
+      // e2e/ holds Playwright specs; they run with `npm run test:e2e`, not Vitest.
+      exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
     },
   };
 });

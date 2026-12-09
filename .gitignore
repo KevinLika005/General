@@ -9,3 +9,6 @@ server/mail/config.local.php
 tmp_*.png
 .playwright-mcp
 dist-ssr
+test-results
+playwright-report
+blob-report

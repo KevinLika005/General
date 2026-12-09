@@ -54,27 +54,19 @@ export interface CatalogFilterOptionSets {
 
 interface UseCatalogFiltersOptions {
   fixedCategory?: string;
-  initialSearch?: string;
-  initialBrand?: string;
+  /** Starting state, e.g. parsed from the URL so the first render already matches it. */
+  initialFilters?: CatalogFilterState;
   dealsOnly?: boolean;
   availableOnly?: boolean;
 }
 
-function uniqueBySlug<T extends { slug: string }>(items: T[]) {
-  return Array.from(new Map(items.map((item) => [item.slug, item])).values());
-}
-
-export function useCatalogFilters(
-  products: Product[],
-  options: UseCatalogFiltersOptions = {},
-) {
-  const { t } = useTranslation();
-  const [filters, setFilters] = useState<CatalogFilterState>({
-    search: options.initialSearch ?? '',
-    category: options.fixedCategory ?? 'all',
+export function createDefaultFilters(fixedCategory?: string): CatalogFilterState {
+  return {
+    search: '',
+    category: fixedCategory ?? 'all',
     subcategory: 'all',
     productType: 'all',
-    brand: options.initialBrand ?? 'all',
+    brand: 'all',
     condition: 'all',
     availability: 'all',
     priceBand: 'all',
@@ -86,7 +78,21 @@ export function useCatalogFilters(
     tag: 'all',
     sort: 'featured',
     viewMode: 'grid',
-  });
+  };
+}
+
+function uniqueBySlug<T extends { slug: string }>(items: T[]) {
+  return Array.from(new Map(items.map((item) => [item.slug, item])).values());
+}
+
+export function useCatalogFilters(
+  products: Product[],
+  options: UseCatalogFiltersOptions = {},
+) {
+  const { t } = useTranslation();
+  const [filters, setFilters] = useState<CatalogFilterState>(
+    () => options.initialFilters ?? createDefaultFilters(options.fixedCategory),
+  );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const effectiveCategorySlug =
@@ -371,34 +377,15 @@ export function useCatalogFilters(
                 ? 'grid'
                 : key === 'priceBand'
                   ? 'all'
-                  : key === 'brand'
-                    ? options.initialBrand ?? 'all'
-                    : key === 'location' || key === 'tag'
-                      ? 'all'
-                      : '',
+                  : key === 'brand' || key === 'location' || key === 'tag'
+                    ? 'all'
+                    : '',
       };
     });
   };
 
   const clearAllFilters = () => {
-    setFilters({
-      search: '',
-      category: options.fixedCategory ?? 'all',
-      subcategory: 'all',
-      productType: 'all',
-      brand: options.initialBrand ?? 'all',
-      condition: 'all',
-      availability: 'all',
-      priceBand: 'all',
-      yearMin: '',
-      yearMax: '',
-      hoursMax: '',
-      mileageMax: '',
-      location: 'all',
-      tag: 'all',
-      sort: 'featured',
-      viewMode: 'grid',
-    });
+    setFilters(createDefaultFilters(options.fixedCategory));
   };
 
   return {

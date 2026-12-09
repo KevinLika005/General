@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../components/common/Button';
@@ -8,6 +7,7 @@ import { CatalogResults } from '../components/common/CatalogResults';
 import { SearchBar } from '../components/common/SearchBar';
 import { SectionHeader } from '../components/common/SectionHeader';
 import { useCatalogFilters } from '../hooks/useCatalogFilters';
+import { useCatalogUrlSync } from '../hooks/useCatalogUrlSync';
 import type { CatalogProductType } from '../data/catalog';
 import { categoryIntros } from '../data/content/categoryIntros';
 import { pickParagraphs } from '../data/content/paragraphs';
@@ -16,8 +16,8 @@ import {
   getFaqsByCategory,
   getProductsByCategory,
   getSubcategoryBySlug,
-  resolveTaxonomySelection,
 } from '../utils/catalog';
+import { parseCatalogSearchParams } from '../utils/catalogUrl';
 import { getSrcSet } from '../utils/images';
 import { routes } from '../utils/routes';
 import { NotFoundPage } from './NotFoundPage';
@@ -25,28 +25,19 @@ import { NotFoundPage } from './NotFoundPage';
 export function CategoryPage() {
   const { t } = useTranslation();
   const { categorySlug } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const subcategoryParam = searchParams.get('subcategory') ?? '';
-  const productTypeParam = searchParams.get('type') ?? '';
-  const queryParam = searchParams.get('q') ?? '';
-  const viewParam = searchParams.get('view') ?? '';
+  const [searchParams] = useSearchParams();
 
   const category = categorySlug ? getCategoryBySlug(categorySlug) : undefined;
   const ownerIntro = category ? pickParagraphs(categoryIntros[category.slug]) : [];
   const products = categorySlug ? getProductsByCategory(categorySlug) : [];
   const faqs = categorySlug ? getFaqsByCategory(categorySlug) : [];
 
-  const taxonomy = resolveTaxonomySelection({
-    categorySlug: categorySlug || undefined,
-    subcategorySlug: subcategoryParam || undefined,
-    productTypeSlug: productTypeParam || undefined,
-  });
-
   const catalog = useCatalogFilters(products, {
     fixedCategory: category?.slug,
-    initialSearch: queryParam || undefined,
+    initialFilters: parseCatalogSearchParams(searchParams, category?.slug),
   });
   const { clearAllFilters, filteredProducts, filters, setFilters } = catalog;
+  useCatalogUrlSync(filters, setFilters, category?.slug);
 
   const activeSubcategory =
     category && filters.subcategory !== 'all'
@@ -55,55 +46,6 @@ export function CategoryPage() {
   const visibleProductTypes: CatalogProductType[] = activeSubcategory
     ? activeSubcategory.productTypes
     : category?.subcategories.flatMap((subcategory) => subcategory.productTypes) ?? [];
-
-  useEffect(() => {
-    setFilters((current) => ({
-      ...current,
-      search: queryParam,
-      subcategory: taxonomy.subcategorySlug ?? 'all',
-      productType: taxonomy.productTypeSlug ?? 'all',
-      viewMode: viewParam === 'list' ? 'list' : 'grid',
-    }));
-  }, [queryParam, setFilters, taxonomy.productTypeSlug, taxonomy.subcategorySlug, viewParam]);
-
-  useEffect(() => {
-    const nextParams = new URLSearchParams(searchParams);
-
-    if (filters.subcategory !== 'all') {
-      nextParams.set('subcategory', filters.subcategory);
-    } else {
-      nextParams.delete('subcategory');
-    }
-
-    if (filters.productType !== 'all') {
-      nextParams.set('type', filters.productType);
-    } else {
-      nextParams.delete('type');
-    }
-
-    if (filters.search) {
-      nextParams.set('q', filters.search);
-    } else {
-      nextParams.delete('q');
-    }
-
-    if (filters.viewMode !== 'grid') {
-      nextParams.set('view', filters.viewMode);
-    } else {
-      nextParams.delete('view');
-    }
-
-    if (nextParams.toString() !== searchParams.toString()) {
-      setSearchParams(nextParams, { replace: true });
-    }
-  }, [
-    filters.productType,
-    filters.search,
-    filters.subcategory,
-    filters.viewMode,
-    searchParams,
-    setSearchParams,
-  ]);
 
   if (!categorySlug || !category) {
     return <NotFoundPage />;
